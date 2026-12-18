@@ -31,6 +31,27 @@ not scripted here.
 7. `python aggregate_judge.py` writes `$OUT/judge_verdicts.jsonl` and prints the judge-rubric
    means plus every failing case.
 
+## Running it with Claude Code
+
+`run_claude.py` drives steps 2 and 6 with the Claude Code CLI (`claude` on PATH and signed
+in). Each case gets a fresh `claude -p` agent with only the ferriq MCP server attached;
+cases that already have a report or verdict are skipped, so rerunning resumes.
+
+```bash
+export FERRIQ_EVAL_OUT=$PWD/_out_run   # any empty folder
+python gen_scaffold.py
+python run_claude.py solve --model claude-sonnet-5 --tools all --ids FMCP-001:FMCP-200
+python build_final.py
+python ../score.py "$FERRIQ_EVAL_OUT/runs.jsonl"
+python gen_judge.py
+python run_claude.py judge --model claude-sonnet-5 --ids FMCP-001:FMCP-200
+python aggregate_judge.py
+```
+
+`--tools` takes the same groups as `ferriq-mcp --tools`; the default is the 12 tools on
+main, and `all` adds the spec group. `--jobs` sets how many agents run at once (default 4).
+Each agent's output is kept in `$FERRIQ_EVAL_OUT/logs/`.
+
 ## Recording a run
 
 Copy `$OUT/runs.jsonl`, `$OUT/judge_verdicts.jsonl`, a short report, and (for provenance)

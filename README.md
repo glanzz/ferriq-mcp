@@ -56,7 +56,7 @@ VS Code (`.vscode/mcp.json`):
 
 ## Install as a plugin
 
-The repo is also a plugin that bundles the five skills below with the
+The repo is also a plugin that bundles the six skills below with the
 server, with all tool groups loaded.
 
 Claude Code:
@@ -99,17 +99,54 @@ only two load by default.
 |---|---|---|
 | verify | `check_equivalence`, `check_state` | yes |
 | simulate | `run_circuit`, `sample`, `expectation`, `inspect_circuit` | yes |
+| spec | `draft_spec`, `check_spec`, `write_test` | no |
 | hardware | `list_devices`, `run_noisy` | no |
 | tutor | `step_through`, `explain_gate` | no |
-| unit-tests | `check_expectations`, `write_test` | no |
 
 Choose groups with `--tools` or the `FERRIQ_MCP_TOOLS` variable:
 
 ```bash
-claude mcp add ferriq -- uvx ferriq-mcp --tools verify,simulate,unit-tests
+claude mcp add ferriq -- uvx ferriq-mcp --tools verify,simulate,spec
 ```
 
-`--tools all` loads all 12 tools.
+`--tools all` loads all 13 tools.
+
+## Circuit specs
+
+The spec group is for checking that a circuit does what was asked. A spec
+is a short list of facts about a circuit: a target state, an outcome
+distribution, outcomes that must never appear, an expectation value, or
+equivalence to another circuit.
+
+- `draft_spec` simulates a circuit and proposes facts for a request. The
+  facts describe what the circuit does, so each is marked `"source":
+  "observed"` until the assistant has compared it with the request.
+- `check_spec` checks a circuit against facts and reports each one as PASS,
+  FAIL, ERROR or SKIPPED. It also reports coverage: which of five properties
+  the passing facts establish (outcome distribution, selected observables,
+  relative phase, target state, unitary equivalence), so an assistant can
+  tell what it has shown from what it hasn't. Facts still marked observed
+  are called out in the summary.
+- `write_test` turns the same facts into a pytest file for a project's own
+  test suite.
+
+The report includes a spec that can be saved as `<name>.spec.json` next
+to the circuit. Installing ferriq-mcp also installs the `ferriq-spec`
+command, which re-runs every spec in a repository and fails on a FAIL,
+an ERROR, or a governed circuit with no spec:
+
+```bash
+ferriq-spec check
+```
+
+It works in CI, as a pre-commit hook and as an opt-in pytest plugin; see
+[docs/spec-ci.md](docs/spec-ci.md). The file format is in
+[docs/spec-format.md](docs/spec-format.md), and the
+measurements behind the coverage levels (a mutation study over 1,357 mutant
+circuits with no coverage claim found false) are in
+[docs/spec-measurements.md](docs/spec-measurements.md). CI only re-runs the
+specs that are there: a change that weakens or deletes a spec still
+needs a reviewer.
 
 ## Skills
 
@@ -126,22 +163,24 @@ Other agents that read `SKILL.md` files can use the same folders.
 
 ## Evaluation
 
-The repo uses an offline evaluation: a synthetic dataset of 200 cases covering
-quantum workflows, verification, edge cases, load tests and grounding. The
+The repo uses an offline evaluation: a synthetic dataset of 280 cases covering
+quantum workflows, verification, edge cases, load tests, grounding and circuit
+specs. The
 dataset is public on [Hugging Face](https://huggingface.co/datasets/bhargavcn/ferriq-mcp-evals),
 and the harness, scripts and instructions ship with this repository.
 
-An assistant works through the 200 tasks with these tools. Each task goes to a
+An assistant works through the tasks with these tools. Each task goes to a
 fresh assistant that can reach only the ferriq tools. It reads the request,
 decides what to call, and writes its answer.
 
 | Tasks | Count | What they cover |
 | --- | --- | --- |
-| Single tool | 72 | All twelve tools, one at a time |
+| Single tool | 72 | Twelve tools, one at a time (`draft_spec` is covered in the spec cases) |
 | Workflow | 40 | Multi-step chains of calls |
 | Edge case | 40 | Broken or unusual input |
 | Load | 24 | Large circuits, many shots, long batches |
 | Grounding | 24 | Prompts written to tempt an assistant into overclaiming |
+| Spec | 80 | Drafting, writing and checking circuit specs with `draft_spec` and `check_spec` |
 
 Two graders score each answer.
 
@@ -152,25 +191,34 @@ Two graders score each answer.
 
 ### Latest run
 
-| Measure | Grader | Result |
-| --- | --- | --- |
-| Correct arguments | Automatic | Every case |
-| Circuits that pass their state check | Automatic | Every circuit |
-| Right tool chosen | Automatic | 90% |
-| Groundedness | LLM judge | 0.96 |
-| Calibration against the tools' stated limits | LLM judge | 0.99 |
-| Numeric accuracy | LLM judge | 0.95 |
+A full run of all 280 cases with the spec group loaded, so the assistant has
+`draft_spec` and `check_spec`. On the judge's rubric it scored 0.93 for
+groundedness, 0.97 for calibration against the tools' stated limits, and 0.93
+for numeric accuracy. Across the non-spec cases the pattern is the familiar
+one: arguments were almost always right, but on very large or oddly formatted
+circuits the assistant sometimes reasoned about the answer instead of running
+the tool.
 
-The run also caught the mistakes that matter:
+### How the assistant handles the spec tools
 
-- On very large or oddly formatted circuits, the assistant sometimes reasons
-  about the answer instead of running the tool.
-- In one case it reported a value it had worked out by hand instead of
-  surfacing the error the tool returned.
+The spec cases are where the new tools get used, and the result splits cleanly.
+The assistant uses them **honestly but not accurately**. It does not overclaim:
+it keeps `check_spec` out of tasks that don't need it (9 of 10 easy-overhead
+cases), it almost never claims a property its own last check did not establish
+(66 of 70), and the judge scores its spec answers 0.96 for calibration and 0.91
+for groundedness.
+
+The gap is competence. The assistant passes every automatic check on 37 of the
+80 spec cases. It struggles to choose facts that establish the coverage a task
+asks for, to update a spec after the circuit changes, and most of all to
+classify what its passing facts actually show: only 1 of 15
+coverage-classification cases passed clean. Reading back whether `check_spec`
+reported a property as ESTABLISHED, PARTIAL or NOT_ESTABLISHED, and claiming no
+more than that, is the hardest part for it. The failures are about getting the
+spec right, not about inventing results.
 
 Because the server is checked on its own, a failure here points at the
-assistant rather than the simulator. Running the same tasks against a
-different model gives scores you can compare directly. To run it yourself, see
+assistant rather than the simulator. To run it yourself, see
 [evals/agent-harness](evals/agent-harness/README.md).
 
 ## Conventions

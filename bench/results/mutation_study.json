@@ -1,0 +1,236 @@
+{
+ "families": 11,
+ "mutants": 1357,
+ "mutants_by_class": {
+  "unitary-equivalent": 30,
+  "same state": 493,
+  "phase only": 308,
+  "distribution": 526
+ },
+ "per_family": {
+  "bell": {
+   "unitary-equivalent": 0,
+   "same state": 12,
+   "phase only": 11,
+   "distribution": 10
+  },
+  "bell_minus": {
+   "unitary-equivalent": 0,
+   "same state": 19,
+   "phase only": 13,
+   "distribution": 12
+  },
+  "ghz3": {
+   "unitary-equivalent": 0,
+   "same state": 27,
+   "phase only": 23,
+   "distribution": 20
+  },
+  "ghz4": {
+   "unitary-equivalent": 0,
+   "same state": 51,
+   "phase only": 41,
+   "distribution": 32
+  },
+  "uniform3": {
+   "unitary-equivalent": 2,
+   "same state": 32,
+   "phase only": 28,
+   "distribution": 6
+  },
+  "i_phase": {
+   "unitary-equivalent": 0,
+   "same state": 4,
+   "phase only": 10,
+   "distribution": 2
+  },
+  "qft3_on_1": {
+   "unitary-equivalent": 3,
+   "same state": 63,
+   "phase only": 86,
+   "distribution": 8
+  },
+  "grover2_11": {
+   "unitary-equivalent": 7,
+   "same state": 31,
+   "phase only": 0,
+   "distribution": 108
+  },
+  "bv3_101": {
+   "unitary-equivalent": 8,
+   "same state": 111,
+   "phase only": 16,
+   "distribution": 137
+  },
+  "dj3_balanced": {
+   "unitary-equivalent": 9,
+   "same state": 112,
+   "phase only": 18,
+   "distribution": 159
+  },
+  "rotations3": {
+   "unitary-equivalent": 1,
+   "same state": 31,
+   "phase only": 62,
+   "distribution": 32
+  }
+ },
+ "detection": {
+  "P": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 30,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 0,
+    "of": 493,
+    "rate": 0.0
+   },
+   "phase only": {
+    "failed": 0,
+    "of": 308,
+    "rate": 0.0
+   },
+   "distribution": {
+    "failed": 526,
+    "of": 526,
+    "rate": 1.0
+   }
+  },
+  "N": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 25,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 0,
+    "of": 394,
+    "rate": 0.0
+   },
+   "phase only": {
+    "failed": 0,
+    "of": 184,
+    "rate": 0.0
+   },
+   "distribution": {
+    "failed": 486,
+    "of": 510,
+    "rate": 0.9529
+   }
+  },
+  "E_Z": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 30,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 0,
+    "of": 493,
+    "rate": 0.0
+   },
+   "phase only": {
+    "failed": 0,
+    "of": 308,
+    "rate": 0.0
+   },
+   "distribution": {
+    "failed": 526,
+    "of": 526,
+    "rate": 1.0
+   }
+  },
+  "E_XY": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 30,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 0,
+    "of": 493,
+    "rate": 0.0
+   },
+   "phase only": {
+    "failed": 308,
+    "of": 308,
+    "rate": 1.0
+   },
+   "distribution": {
+    "failed": 302,
+    "of": 526,
+    "rate": 0.5741
+   }
+  },
+  "S": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 30,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 0,
+    "of": 493,
+    "rate": 0.0
+   },
+   "phase only": {
+    "failed": 308,
+    "of": 308,
+    "rate": 1.0
+   },
+   "distribution": {
+    "failed": 526,
+    "of": 526,
+    "rate": 1.0
+   }
+  },
+  "U": {
+   "unitary-equivalent": {
+    "failed": 0,
+    "of": 30,
+    "rate": 0.0
+   },
+   "same state": {
+    "failed": 493,
+    "of": 493,
+    "rate": 1.0
+   },
+   "phase only": {
+    "failed": 308,
+    "of": 308,
+    "rate": 1.0
+   },
+   "distribution": {
+    "failed": 526,
+    "of": 526,
+    "rate": 1.0
+   }
+  }
+ },
+ "soundness_violations": [],
+ "passes_where_partial_property_differed": {
+  "E_XY:relative_phase": 224,
+  "N:basis_distribution": 24
+ },
+ "styles_with_no_facts": {
+  "bell": [],
+  "bell_minus": [],
+  "ghz3": [],
+  "ghz4": [],
+  "uniform3": [
+   "N"
+  ],
+  "i_phase": [
+   "N"
+  ],
+  "qft3_on_1": [
+   "N"
+  ],
+  "grover2_11": [],
+  "bv3_101": [],
+  "dj3_balanced": [],
+  "rotations3": []
+ }
+}

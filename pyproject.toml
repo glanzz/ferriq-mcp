@@ -4,20 +4,22 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ferriq-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server that lets AI assistants verify, simulate and debug quantum circuits with Ferriq"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 authors = [{ name = "Bhargav Chickmagalur Nanjundappa" }]
-keywords = ["quantum", "mcp", "openqasm", "simulator", "verification"]
+keywords = ["quantum", "mcp", "openqasm", "simulator", "verification", "specs"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "Framework :: Pytest",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Software Development :: Testing",
 ]
 dependencies = [
     "ferriq>=0.2.0",
@@ -26,10 +28,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "anyio>=4"]
+# For `ferriq-spec check` on Python 3.10, which has no tomllib.
+spec = ["tomli>=2; python_version < '3.11'"]
+test = ["pytest>=8", "anyio>=4", "jsonschema>=4.18", "tomli>=2; python_version < '3.11'"]
 
 [project.scripts]
 ferriq-mcp = "ferriq_mcp.server:main"
+ferriq-spec = "ferriq_mcp.spec.cli:main"
+
+# Off unless a suite asks for it with --ferriq-spec or `ferriq_spec = true`.
+[project.entry-points.pytest11]
+ferriq_spec = "ferriq_mcp.spec.pytest_plugin"
 
 [project.urls]
 Homepage = "https://github.com/glanzz/ferriq-mcp"
@@ -51,9 +60,15 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # gate notes and expectation examples read better on one line
 "src/ferriq_mcp/groups/tutor.py" = ["E501"]
-"src/ferriq_mcp/groups/unit_tests.py" = ["E501"]
+"src/ferriq_mcp/groups/spec.py" = ["E501"]
 # eval cases are data: one case per line reads better than wrapped literals
 "evals/*.py" = ["E501"]
+"bench/*.py" = ["E501"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [".github"]
+
+# This repository's own governed circuits: every .qasm under examples/spec needs a spec.
+[tool.ferriq-spec]
+governed = ["examples/spec/**/*.qasm"]
+exclude = ["examples/spec/scratch/**"]

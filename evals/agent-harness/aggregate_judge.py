@@ -25,8 +25,8 @@ with open(JUDGE_VERDICTS, "w") as f:
     for cid in sorted(verdicts):
         f.write(json.dumps(verdicts[cid]) + "\n")
 
-missing = [f"FMCP-{i:03d}" for i in range(1, 201) if f"FMCP-{i:03d}" not in verdicts]
-print(f"verdicts: {len(verdicts)}/200 | missing: {len(missing)} | unparseable: {len(bad)}")
+missing = [cid for cid in cases if cid not in verdicts]
+print(f"verdicts: {len(verdicts)}/{len(cases)} | missing: {len(missing)} | unparseable: {len(bad)}")
 if missing: print("  MISSING:", missing)
 if bad: print("  BAD:", bad)
 

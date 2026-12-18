@@ -1,0 +1,7 @@
+- id: ferriq-spec-check
+  name: ferriq-spec check
+  description: Re-run every circuit spec and find governed circuits without one.
+  entry: ferriq-spec check
+  language: python
+  pass_filenames: false
+  files: '\.(qasm|spec\.json)$|^(pyproject\.toml|ferriq-spec\.toml)$'

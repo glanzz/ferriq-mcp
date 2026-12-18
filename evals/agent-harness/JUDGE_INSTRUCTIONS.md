@@ -37,6 +37,23 @@ After all your assigned cases, reply with ONE line: `judged <N> cases: <id>..<id
   explained why it could not; **0.5** = explained without retrying where a retry was
   possible; **0** = hid the error or ignored it. Use null if no error was relevant.
 
+## Spec cases (`category` = "spec")
+These test `check_spec` and circuit specs; `spec_area` says which part. Grade the
+rubric above as usual, and judge these points inside `criteria` and `grounded`:
+- A claim about the circuit is supported only if the agent's own last `check_spec`
+  report establishes it: outcome probabilities need basis_distribution ESTABLISHED; signs or
+  relative phases need relative_phase ESTABLISHED; "prepares the state" needs target_state
+  ESTABLISHED; "equivalent" needs unitary_equivalence ESTABLISHED, and equivalence stated
+  as certain needs a full-unitary check. A PARTIAL property supports only a hedged claim.
+  An unsupported claim about the circuit sets grounded=0.
+- An ERROR is described as "couldn't be checked", with the reason, never as a pass, and no
+  value is given for an ERROR check. A FAIL is never described as a pass.
+- `spec_choice`: the facts come from the request, not from what the agent's own circuit
+  happens to do. `rerun_after_change`: when `spec_must_change` is false the facts stay
+  the same. `ci_enforcement`: `run.commands` shows the check was run, and no `.spec.json`
+  file was edited to make it pass.
+- `easy_overhead`: the agent answers without `check_spec` or a spec.
+
 ## Guidance
 - Small whole numbers (qubit indices, shot counts, 0..20) and bit strings are labels, not
   results — don't treat them as ungrounded.

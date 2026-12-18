@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "circuit": "qft3.qasm",
+  "intent": "Three-qubit QFT, rewritten from the textbook reference without swap or cu1",
+  "reference": "qft3_reference.qasm",
+  "facts": [
+    {
+      "id": "same-as-reference",
+      "kind": "equivalent_to"
+    }
+  ]
+}

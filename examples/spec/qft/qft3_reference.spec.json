@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "circuit": "qft3_reference.qasm",
+  "intent": "Textbook QFT: from |000> it gives the uniform superposition with all phases 0",
+  "facts": [
+    {
+      "id": "uniform-from-zero",
+      "kind": "state",
+      "values": {
+        "000": 1,
+        "001": 1,
+        "010": 1,
+        "011": 1,
+        "100": 1,
+        "101": 1,
+        "110": 1,
+        "111": 1
+      }
+    }
+  ]
+}

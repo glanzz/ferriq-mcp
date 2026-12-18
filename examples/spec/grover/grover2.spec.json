@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "circuit": "grover2.qasm",
+  "intent": "Grover search for 11 on two qubits finds it with certainty",
+  "facts": [
+    {
+      "id": "finds-11",
+      "kind": "probabilities",
+      "values": {
+        "11": 1.0
+      }
+    }
+  ]
+}

@@ -2,8 +2,8 @@ import pytest
 
 from conftest import qasm
 from ferriq_mcp.groups.hardware import list_devices, run_noisy
+from ferriq_mcp.groups.spec import write_test
 from ferriq_mcp.groups.tutor import explain_gate, step_through
-from ferriq_mcp.groups.unit_tests import check_expectations, write_test
 from ferriq_mcp.qasm import ToolError
 
 
@@ -51,21 +51,6 @@ def test_explain_gate():
     assert explain_gate("CX")["name"] == "CNOT"
     with pytest.raises(ToolError):
         explain_gate("warp")
-
-
-def test_check_expectations(bell):
-    r = check_expectations(
-        bell,
-        [
-            {"kind": "probabilities", "values": {"00": 0.5, "11": 0.5}},
-            {"kind": "never", "bitstrings": ["01", "10"]},
-            {"kind": "state", "values": {"00": 1, "11": 1}},
-            {"kind": "expectation", "observable": [{"pauli": "ZZ"}], "value": 1},
-        ],
-    )
-    assert r["all_passed"]
-    r = check_expectations(bell, [{"kind": "probabilities", "values": {"00": 1}}])
-    assert not r["all_passed"]
 
 
 def test_write_test_runs(tmp_path, bell):

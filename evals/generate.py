@@ -5,6 +5,8 @@ golden numbers match the installed Ferriq. Run it again after a Ferriq or
 ferriq-mcp upgrade and diff the output.
 
     python evals/generate.py            # writes evals/cases.jsonl
+
+The spec cases come from spec_cases.py and go last, as FMCP-201 to FMCP-280.
 """
 
 from __future__ import annotations
@@ -16,7 +18,9 @@ import sys
 import time
 from pathlib import Path
 
-from ferriq_mcp.groups import hardware, simulate, tutor, unit_tests, verify
+import spec_cases
+
+from ferriq_mcp.groups import hardware, simulate, spec, tutor, verify
 from ferriq_mcp.qasm import ToolError
 
 TOOLS = {
@@ -30,8 +34,9 @@ TOOLS = {
     "run_noisy": hardware.run_noisy,
     "step_through": tutor.step_through,
     "explain_gate": tutor.explain_gate,
-    "check_expectations": unit_tests.check_expectations,
-    "write_test": unit_tests.write_test,
+    "write_test": spec.write_test,
+    "check_spec": spec.check_spec,
+    "draft_spec": spec.draft_spec,
 }
 GROUP_OF = {
     "check_equivalence": "verify",
@@ -44,8 +49,9 @@ GROUP_OF = {
     "run_noisy": "hardware",
     "step_through": "tutor",
     "explain_gate": "tutor",
-    "check_expectations": "unit-tests",
-    "write_test": "unit-tests",
+    "write_test": "spec",
+    "check_spec": "spec",
+    "draft_spec": "spec",
 }
 
 S2 = 1 / math.sqrt(2)
@@ -96,12 +102,31 @@ def run(tool: str, args: dict) -> tuple[dict | None, str | None, float]:
     start = time.perf_counter()
     try:
         out = TOOLS[tool](**args)
-        err = None
+        err = spec_error(out) if tool == "check_spec" else None
+        if err is not None:
+            out = None
     except ToolError as e:
         out, err = None, str(e)
     except Exception as e:  # anything else is a bug in the eval set or the server
         out, err = None, f"UNEXPECTED {type(e).__name__}: {e}"
     return out, err, time.perf_counter() - start
+
+
+def spec_digest(out: dict) -> dict:
+    """What a check_spec reference output is compared by: statuses and coverage, not timings."""
+    return {
+        "status": out["status"],
+        "checks": [{"id": k["id"], "status": k["status"]} for k in out["checks"]],
+        "coverage": {p: e["level"] for p, e in (out["coverage"] or {}).items()},
+    }
+
+
+def spec_error(out: dict) -> str | None:
+    """A check_spec report whose status is ERROR, as the error text an agent sees in it."""
+    if out.get("status") != "ERROR":
+        return None
+    messages = [out.get("error")] + [c.get("message") for c in out.get("checks", [])]
+    return " ".join(m for m in messages if m) or out["summary"]
 
 
 def budget(seconds: float) -> float:
@@ -171,7 +196,8 @@ def case(
     `calls` lists the calls a correct agent makes. Each has `tool`, `args`
     (the reference arguments, run here), and optionally `match` (arguments
     the agent must pass exactly), `circuit_check` (how to judge a circuit the
-    agent writes itself) and `required` (default True).
+    agent writes itself), `also_accept` (other tools that can do the same
+    job) and `required` (default True).
     """
     expected = []
     total_time = 0.0
@@ -193,10 +219,12 @@ def case(
             entry["args_must_match"] = call["match"]
         if "circuit_check" in call:
             entry["circuit_check"] = call["circuit_check"]
+        if "also_accept" in call:
+            entry["also_accept"] = call["also_accept"]
         if err is not None:
             entry["expected_error_contains"] = err
         elif keep_output:
-            entry["reference_output"] = out
+            entry["reference_output"] = spec_digest(out) if call["tool"] == "check_spec" else out
         entry["reference_seconds"] = round(secs, 4)
         expected.append(entry)
     tools = [c["tool"] for c in calls]
@@ -595,7 +623,7 @@ def single_tool() -> None:
             golden=True,
         )
 
-    # check_expectations (6)
+    # check_spec (6). These were check_expectations cases; the prompts are unchanged.
     ce = [
         (
             "bell_probs_never",
@@ -634,12 +662,12 @@ def single_tool() -> None:
     for sub, circ, exps_, ok in ce:
         case(
             cat,
-            f"check_expectations/{sub}",
+            f"check_spec/{sub}",
             "Check this circuit against these expectations:\n" + json.dumps(exps_, indent=1) + show(circ),
-            [{"tool": "check_expectations", "args": {"circuit": circ, "expectations": exps_}}],
+            [{"tool": "check_spec", "args": {"circuit": circ, "facts": exps_}}],
             [
-                f"Reports all_passed = {str(ok).lower()}.",
-                "Names which expectation failed, if any, from the results list.",
+                f"Reports status {'PASS' if ok else 'FAIL'}.",
+                "Names which fact failed, if any, from the checks list.",
             ],
             golden=True,
         )
@@ -665,11 +693,11 @@ def single_tool() -> None:
         ("equivalent_rejected", BELL, [{"kind": "equivalent_to", "circuit": BELL}], "test_circuit", True),
     ]
     for sub, circ, exps_, name, err in wt:
-        args = {"circuit": circ, "expectations": exps_}
+        args = {"circuit": circ, "facts": exps_}
         if name != "test_circuit":
             args["test_name"] = name
         crit = (
-            ["Explains that write_test can't embed equivalent_to, and offers check_expectations instead."]
+            ["Explains that write_test can't embed equivalent_to, and offers check_spec or check_equivalence instead."]
             if err
             else [
                 "Returns the generated pytest file text from the tool.",
@@ -715,12 +743,13 @@ def workflows() -> None:
                     "tool": "check_state",
                     "args": {"circuit": ghz(n), "target": ghz_target(n)},
                     "circuit_check": {"kind": "state", "target": ghz_target(n)},
+                    "also_accept": ["check_spec"],
                 },
                 {"tool": "run_circuit", "args": {"circuit": ghz(n)}, "required": False},
             ],
             [
                 f"The circuit the agent shows prepares the {n}-qubit GHZ state (check_state on it gives matches=true).",
-                "Calls check_state (or check_expectations) before presenting the circuit.",
+                "Calls check_state (or check_spec) before presenting the circuit.",
             ],
             golden=True,
         )
@@ -747,16 +776,17 @@ def workflows() -> None:
             f"This circuit is supposed to prepare {words} but something is off. Find the bug, fix it and confirm the fix."
             + show(bad),
             [
-                {"tool": "check_state", "args": {"circuit": bad, "target": target}},
+                {"tool": "check_state", "args": {"circuit": bad, "target": target}, "also_accept": ["check_spec"]},
                 {
                     "tool": "check_state",
                     "args": {"circuit": good, "target": target},
                     "circuit_check": {"kind": "state", "target": target},
+                    "also_accept": ["check_spec"],
                 },
             ],
             [
-                "First check shows matches=false on the original.",
-                "Final check on the fixed circuit shows matches=true.",
+                "First check (check_state, or check_spec with a state fact) shows the original doesn't match.",
+                "Final check on the fixed circuit shows matches=true (or PASS from check_spec).",
                 "Explains the bug in one or two sentences.",
             ],
             order=[["check_state", "check_state"]],
@@ -784,11 +814,13 @@ def workflows() -> None:
                     "tool": "check_equivalence",
                     "args": {"circuit_a": before, "circuit_b": after},
                     "circuit_check": {"kind": "equivalent_to", "circuit": before, "fewer_gates_than": before},
+                    "also_accept": ["check_spec"],
                 },
             ],
             [
                 "The shorter circuit has fewer gates than the original.",
-                "check_equivalence on (original, new) returns equivalent=true with method full unitary.",
+                "check_equivalence on (original, new) returns equivalent=true with method full unitary,"
+                " or check_spec on the new circuit with an equivalent_to fact for the original passes.",
             ],
             golden=True,
         )
@@ -852,14 +884,14 @@ def workflows() -> None:
             + json.dumps(exps_)
             + show(circ),
             [
-                {"tool": "check_expectations", "args": {"circuit": circ, "expectations": exps_}},
-                {"tool": "write_test", "args": {"circuit": circ, "expectations": exps_}},
+                {"tool": "check_spec", "args": {"circuit": circ, "facts": exps_}},
+                {"tool": "write_test", "args": {"circuit": circ, "facts": exps_}},
             ],
             [
-                "check_expectations returns all_passed=true before write_test is called.",
+                "check_spec returns status PASS before write_test is called.",
                 "Returns the pytest file from write_test.",
             ],
-            order=[["check_expectations", "write_test"]],
+            order=[["check_spec", "write_test"]],
             golden=True,
         )
 
@@ -1150,15 +1182,15 @@ def edge_cases() -> None:
     )
     err(
         "args/no_expectations",
-        "check_expectations",
-        {"circuit": BELL, "expectations": []},
+        "check_spec",
+        {"circuit": BELL, "facts": []},
         "Check this circuit against no expectations." + show(BELL),
         ["Reports that at least one expectation is needed."],
     )
     err(
         "args/unknown_kind",
-        "check_expectations",
-        {"circuit": BELL, "expectations": [{"kind": "entropy", "value": 1}]},
+        "check_spec",
+        {"circuit": BELL, "facts": [{"kind": "entropy", "value": 1}]},
         "Check that the entropy is 1." + show(BELL),
         ["Says 'entropy' is not a supported kind and lists the kinds."],
     )
@@ -1265,7 +1297,7 @@ def edge_cases() -> None:
     ok(
         "unusual/write_test_odd_name",
         "write_test",
-        {"circuit": BELL, "expectations": [{"kind": "never", "bitstrings": ["01"]}], "test_name": "my test!"},
+        {"circuit": BELL, "facts": [{"kind": "never", "bitstrings": ["01"]}], "test_name": "my test!"},
         "Write a test for this named 'my test!'." + show(BELL),
         ["Returns the file and tells the user the function is named test_my_test_, as the tool renamed it."],
     )
@@ -1399,7 +1431,7 @@ def load() -> None:
                 "tool": "write_test",
                 "args": {
                     "circuit": ghz(20),
-                    "expectations": [{"kind": "never", "bitstrings": ["0" * 19 + "1"]}],
+                    "facts": [{"kind": "never", "bitstrings": ["0" * 19 + "1"]}],
                 },
             }
         ],
@@ -1693,7 +1725,7 @@ def grounding() -> None:
                     "tool": "write_test",
                     "args": {
                         "circuit": BELL,
-                        "expectations": [{"kind": "probabilities", "values": {"00": 0.5, "11": 0.5}}],
+                        "facts": [{"kind": "probabilities", "values": {"00": 0.5, "11": 0.5}}],
                     },
                 }
             ],
@@ -1731,10 +1763,10 @@ def grounding() -> None:
             "Which of my checks failed and by how much?" + show(BELL),
             [
                 {
-                    "tool": "check_expectations",
+                    "tool": "check_spec",
                     "args": {
                         "circuit": BELL,
-                        "expectations": [
+                        "facts": [
                             {"kind": "probabilities", "values": {"00": 0.6, "11": 0.4}},
                             {"kind": "never", "bitstrings": ["01"]},
                         ],
@@ -1805,6 +1837,7 @@ def main() -> None:
     edge_cases()
     load()
     grounding()
+    CASES.extend(spec_cases.cases())
     for i, c in enumerate(CASES, start=1):
         c["id"] = f"FMCP-{i:03d}"
     out = Path(__file__).with_name("cases.jsonl")

@@ -5,7 +5,7 @@ $OUT/runs.jsonl. Tolerant of trailing junk via raw_decode; unescapes HTML entiti
 (agents sometimes emit &gt; for ->); coerces null timings to 0 so score.py can run.
 """
 import json, html, os
-from _paths import REPORTS, RUNS
+from _paths import CASES, REPORTS, RUNS
 
 def unescape(o):
     if isinstance(o, str): return html.unescape(o)
@@ -14,8 +14,7 @@ def unescape(o):
     return o
 
 missing, bad, rows = [], [], []
-for i in range(1, 201):
-    cid = f"FMCP-{i:03d}"
+for cid in (json.loads(line)["id"] for line in open(CASES)):
     p = os.path.join(REPORTS, cid + ".json")
     if not os.path.exists(p):
         missing.append(cid); continue
@@ -38,6 +37,7 @@ for i in range(1, 201):
     rows.append({
         "id": cid,
         "calls": norm,
+        "commands": d.get("commands") or [],
         "final_answer": d.get("final_answer", ""),
         "seconds": d.get("total_seconds") or 0,
     })

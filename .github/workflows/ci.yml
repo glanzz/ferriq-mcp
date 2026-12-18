@@ -29,3 +29,9 @@ jobs:
           ruff format --check src tests
       - name: Test
         run: pytest -q
+      - name: Check the example specs
+        run: ferriq-spec check examples/spec
+      - name: Replay the eval cases against the server
+        run: python evals/replay.py
+      - name: Spec mutation study (fails on any coverage soundness violation)
+        run: python bench/mutation_study.py

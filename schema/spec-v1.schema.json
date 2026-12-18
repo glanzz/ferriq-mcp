@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/glanzz/ferriq-mcp/schema/spec-v1.schema.json",
+  "title": "ferriq-spec circuit spec, schema version 1",
+  "description": "The facts a quantum circuit must meet. Paths are relative to the spec file. ferriq-spec checks the same rules and more (bit-string widths against the circuit) when it runs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "circuit", "facts"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {"const": 1},
+    "circuit": {"type": "string", "minLength": 1, "description": "The OpenQASM 2.0 file this spec governs."},
+    "intent": {"type": "string", "description": "One line for people. Never treated as verified."},
+    "reference": {"type": "string", "minLength": 1, "description": "A reference circuit for equivalent_to facts without a circuit of their own."},
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"tolerance": {"type": "number", "exclusiveMinimum": 0}}
+    },
+    "facts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/fact"}}
+  },
+  "$defs": {
+    "bitstring": {"type": "string", "pattern": "^[01 ]+$"},
+    "amplitude": {
+      "oneOf": [
+        {"type": "number"},
+        {"type": "array", "prefixItems": [{"type": "number"}, {"type": "number"}], "minItems": 2, "maxItems": 2},
+        {"type": "object", "required": ["re", "im"], "properties": {"re": {"type": "number"}, "im": {"type": "number"}}}
+      ]
+    },
+    "common": {
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "note": {"type": "string", "minLength": 1},
+        "skip": {"type": "string", "minLength": 1, "description": "Don't run this fact, for this reason."},
+        "required": {"type": "boolean", "default": true},
+        "tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "source": {"enum": ["request", "observed"], "default": "request", "description": "request: from what the user asked for. observed: copied from what the circuit does, so it shows nothing about the request."}
+      }
+    },
+    "fact": {
+      "type": "object",
+      "required": ["kind"],
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {"const": "probabilities"},
+            "values": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/bitstring"},
+                       "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
+            "id": true, "note": true, "skip": true, "required": true, "tolerance": true, "source": true
+          },
+          "required": ["values"], "additionalProperties": false, "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "kind": {"const": "never"},
+            "bitstrings": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/bitstring"}},
+            "id": true, "note": true, "skip": true, "required": true, "tolerance": true, "source": true
+          },
+          "required": ["bitstrings"], "additionalProperties": false, "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "kind": {"const": "state"},
+            "values": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/bitstring"},
+                       "additionalProperties": {"$ref": "#/$defs/amplitude"}},
+            "id": true, "note": true, "skip": true, "required": true, "tolerance": true, "source": true
+          },
+          "required": ["values"], "additionalProperties": false, "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "kind": {"const": "expectation"},
+            "observable": {
+              "type": "array", "minItems": 1,
+              "items": {"type": "object", "required": ["pauli"], "additionalProperties": false,
+                        "properties": {"pauli": {"type": "string", "pattern": "^[IXYZixyz ]+$"}, "coeff": {"type": "number"}}}
+            },
+            "value": {"type": "number"},
+            "id": true, "note": true, "skip": true, "required": true, "tolerance": true, "source": true
+          },
+          "required": ["observable", "value"], "additionalProperties": false, "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "kind": {"const": "equivalent_to"},
+            "circuit": {"type": "string", "minLength": 1},
+            "id": true, "note": true, "skip": true, "required": true, "tolerance": true, "source": true
+          },
+          "additionalProperties": false, "$ref": "#/$defs/common"
+        }
+      ]
+    }
+  }
+}
