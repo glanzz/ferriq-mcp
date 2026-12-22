@@ -109,7 +109,11 @@ Choose groups with `--tools` or the `FERRIQ_MCP_TOOLS` variable:
 claude mcp add ferriq -- uvx ferriq-mcp --tools verify,simulate,unit-tests
 ```
 
-`--tools all` loads all 12 tools.
+`--tools all` loads all 12 tools. To print each group and its tools without starting the server, run:
+
+```bash
+ferriq-mcp --list-tools
+```
 
 ## Skills
 

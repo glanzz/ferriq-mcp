@@ -39,6 +39,42 @@ def build_server(groups: list[str]) -> MCPServer:
     return server
 
 
+class _ToolRecorder:
+    def __init__(self) -> None:
+        self.tools: list = []
+
+    def tool(self):
+        def record(fn):
+            self.tools.append(fn)
+            return fn
+
+        return record
+
+
+def format_tools_listing() -> str:
+    sections: list[tuple[str, list[tuple[str, str]]]] = []
+    max_name = 0
+    for group in GROUPS:
+        recorder = _ToolRecorder()
+        importlib.import_module(f".groups.{group}", __package__).register(recorder)
+        label = group.replace("_", "-")
+        if group in DEFAULT_GROUPS:
+            label = f"{label} (default)"
+        entries = []
+        for fn in recorder.tools:
+            summary = (fn.__doc__ or "").strip().splitlines()[0] if fn.__doc__ else ""
+            entries.append((fn.__name__, summary))
+            max_name = max(max_name, len(fn.__name__))
+        sections.append((label, entries))
+
+    lines: list[str] = []
+    for label, entries in sections:
+        lines.append(label)
+        for name, summary in entries:
+            lines.append(f"  {name:<{max_name}}  {summary}" if summary else f"  {name}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="ferriq-mcp", description=__doc__)
     parser.add_argument(
@@ -47,6 +83,14 @@ def main(argv: list[str] | None = None) -> None:
         help="Comma-separated tool groups: verify, simulate, hardware, tutor, unit-tests, "
         "or all. Default: verify,simulate. Also read from FERRIQ_MCP_TOOLS.",
     )
+    parser.add_argument(
+        "--list-tools",
+        action="store_true",
+        help="Print each tool group and its tools, then exit.",
+    )
     parser.add_argument("--version", action="version", version=f"ferriq-mcp {__version__}")
     args = parser.parse_args(argv)
+    if args.list_tools:
+        print(format_tools_listing())
+        return
     build_server(parse_groups(args.tools)).run("stdio")
