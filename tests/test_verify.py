@@ -93,3 +93,11 @@ def test_source_over_size_limit_is_rejected():
     src = qasm(1, "h q[0];") + "//" + "x" * MAX_SOURCE_CHARS
     with pytest.raises(ToolError):
         check_equivalence(src, src)
+
+
+def test_source_at_size_limit_is_accepted():
+    from ferriq_mcp.limits import MAX_SOURCE_CHARS
+
+    base = qasm(1, "x q[0];")
+    pad = MAX_SOURCE_CHARS - len(base) - 2
+    assert check_state(base + "//" + "a" * pad, {"1": 1})["matches"]
