@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
+
 import ferriq
 import numpy as np
 
 from .. import limits
-from ..qasm import ToolError, load
+from ..qasm import ToolError, load, split_statements
 from ..states import amplitudes, top_probabilities
 
 
@@ -118,14 +120,41 @@ def expectation(circuit: str, observable: list[dict]) -> dict:
     }
 
 
+_IF_PREFIX = re.compile(r"^if\s*\([^)]*\)\s*(.+)$", re.DOTALL)
+_GATE_STMT = re.compile(r"^([A-Za-z_]\w*)(?:\s*\([^)]*\))?\s+(.+?);?\s*$", re.DOTALL)
+
+
+def _count_gates(circuit: str, qregs: list[tuple[str, int, int]]) -> dict[str, int]:
+    """Count gate applications in OpenQASM 2.0 text, expanding register-wide calls."""
+    reg_sizes = {name: size for name, _, size in qregs}
+    counts: dict[str, int] = {}
+    for stmt in split_statements(circuit):
+        if stmt.kind != "gate":
+            continue
+        text = stmt.text.strip()
+        if m := _IF_PREFIX.match(text):
+            text = m.group(1).strip()
+        m = _GATE_STMT.match(text)
+        if not m:
+            continue
+        name, args_str = m.group(1), m.group(2)
+        if name == "reset":
+            continue
+        args = [a.strip() for a in args_str.split(",") if a.strip()]
+        times = next((reg_sizes[a] for a in args if a in reg_sizes), 1)
+        counts[name] = counts.get(name, 0) + times
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
 def inspect_circuit(circuit: str) -> dict:
-    """Read a circuit without simulating it: size, registers, measurements and a drawing."""
+    """Read a circuit without simulating it: size, gate counts, registers, measurements and a drawing."""
     program = load(circuit, max_qubits=1 << 16)
     c = program.circuit
     drawing = c.to_ascii() if c.num_qubits <= 30 and c.gate_count <= 200 else None
     return {
         "num_qubits": c.num_qubits,
         "gate_count": c.gate_count,
+        "gate_counts": _count_gates(circuit, program.qregs),
         "depth": c.depth,
         "qregs": [{"name": n, "first_qubit": o, "size": s} for n, o, s in program.qregs],
         "cregs": [{"name": n, "first_bit": o, "size": s} for n, o, s in program.cregs],
