@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import math
+import re
 
 import ferriq
 import numpy as np
 
 from .. import limits
-from ..qasm import ToolError, load
+from ..qasm import ToolError, load, split_statements
 from ..states import amplitudes, top_probabilities
 
 
@@ -133,14 +134,71 @@ def expectation(circuit: str, observable: list[dict]) -> dict:
     }
 
 
+_IF_PREFIX = re.compile(r"^if\s*\([^)]*\)\s*(.+)$", re.DOTALL)
+_GATE_NAME = re.compile(r"^([A-Za-z_]\w*)")
+
+
+def _parse_gate_statement(text: str) -> tuple[str, str] | None:
+    """Extract (gate_name, args_str) from a gate statement, handling nested parens and no-space calls."""
+    m = _GATE_NAME.match(text)
+    if not m:
+        return None
+    name = m.group(1)
+    pos = m.end()
+    rest = text[pos:].lstrip()
+    if rest.startswith("("):
+        depth = 0
+        end = -1
+        for i, ch in enumerate(rest):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    end = i
+                    break
+        if end == -1:
+            return None
+        args_str = rest[end + 1 :].strip().rstrip(";").strip()
+    else:
+        # Without a parameter list, require whitespace between gate name and arguments.
+        if pos == len(text) or not text[pos].isspace():
+            return None
+        args_str = rest.rstrip(";").strip()
+    return (name, args_str) if args_str else None
+
+
+def _count_gates(circuit: str, qregs: list[tuple[str, int, int]]) -> dict[str, int]:
+    """Count gate applications in OpenQASM 2.0 text, expanding register-wide calls."""
+    reg_sizes = {name: size for name, _, size in qregs}
+    counts: dict[str, int] = {}
+    for stmt in split_statements(circuit):
+        if stmt.kind != "gate":
+            continue
+        text = stmt.text.strip()
+        if m := _IF_PREFIX.match(text):
+            text = m.group(1).strip()
+        parsed = _parse_gate_statement(text)
+        if not parsed:
+            continue
+        name, args_str = parsed
+        if name == "reset":
+            continue
+        args = [a.strip() for a in args_str.split(",") if a.strip()]
+        times = next((reg_sizes[a] for a in args if a in reg_sizes), 1)
+        counts[name] = counts.get(name, 0) + times
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
 def inspect_circuit(circuit: str) -> dict:
-    """Read a circuit without simulating it: size, registers, measurements and a drawing."""
+    """Read a circuit without simulating it: size, gate counts, registers, measurements and a drawing."""
     program = load(circuit, max_qubits=1 << 16)
     c = program.circuit
     drawing = c.to_ascii() if c.num_qubits <= 30 and c.gate_count <= 200 else None
     return {
         "num_qubits": c.num_qubits,
         "gate_count": c.gate_count,
+        "gate_counts": _count_gates(circuit, program.qregs),
         "depth": c.depth,
         "qregs": [{"name": n, "first_qubit": o, "size": s} for n, o, s in program.qregs],
         "cregs": [{"name": n, "first_bit": o, "size": s} for n, o, s in program.cregs],
