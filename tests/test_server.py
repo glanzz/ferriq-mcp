@@ -61,3 +61,25 @@ async def test_call_and_error(bell):
 def test_command_line_version():
     out = subprocess.run([sys.executable, "-m", "ferriq_mcp", "--version"], capture_output=True, text=True)
     assert out.stdout.startswith("ferriq-mcp ")
+
+
+def test_command_line_list_tools():
+    out = subprocess.run([sys.executable, "-m", "ferriq_mcp", "--list-tools"], capture_output=True, text=True)
+    assert out.returncode == 0
+    for group in ("verify (default)", "simulate (default)", "hardware", "tutor", "unit-tests"):
+        assert group in out.stdout
+    for tool in (
+        "check_equivalence",
+        "check_state",
+        "run_circuit",
+        "sample",
+        "expectation",
+        "inspect_circuit",
+        "list_devices",
+        "run_noisy",
+        "step_through",
+        "explain_gate",
+        "check_expectations",
+        "write_test",
+    ):
+        assert tool in out.stdout
