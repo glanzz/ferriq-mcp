@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import ferriq
 import numpy as np
 
@@ -86,6 +88,7 @@ def expectation(circuit: str, observable: list[dict]) -> dict:
         circuit: OpenQASM 2.0.
         observable: Terms like `[{"pauli": "ZZ", "coeff": 1.0}, {"pauli": "XI", "coeff": 0.5}]`.
             Each string has one letter (I, X, Y, Z) per qubit, qubit 0 rightmost.
+            Coefficients must be finite real numbers (default 1.0).
     """
     program = load(circuit)
     n = program.circuit.num_qubits
@@ -93,6 +96,18 @@ def expectation(circuit: str, observable: list[dict]) -> dict:
         raise ToolError("observable needs at least one term.")
     x_masks, z_masks, coeffs = [], [], []
     for term in observable:
+        if not isinstance(term, dict):
+            raise ToolError('Each term should look like {"pauli": "ZZ", "coeff": 1.0}.')
+        coeff = term.get("coeff", 1.0)
+        message = "Each coefficient must be a finite real number."
+        if isinstance(coeff, bool) or not isinstance(coeff, (int, float)):
+            raise ToolError(message)
+        try:
+            value = float(coeff)
+        except OverflowError as exc:
+            raise ToolError(message) from exc
+        if not math.isfinite(value):
+            raise ToolError(message)
         pauli = str(term.get("pauli", "")).upper()
         if len(pauli) != n or set(pauli) - set("IXYZ"):
             raise ToolError(f"'{pauli}' should be {n} letters from I, X, Y, Z.")
@@ -104,7 +119,7 @@ def expectation(circuit: str, observable: list[dict]) -> dict:
                 z |= 1 << pos
         x_masks.append(x)
         z_masks.append(z)
-        coeffs.append(complex(term.get("coeff", 1.0)))
+        coeffs.append(value)
     result = ferriq.Simulator().run(program.circuit)
     values = result.pauli_expectations(x_masks, z_masks)
     per_term = [complex(v) for v in values]

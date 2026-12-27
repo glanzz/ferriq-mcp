@@ -48,6 +48,28 @@ def test_expectation_sums_coefficients(bell):
     assert r["expectation"] == pytest.approx(2 + 0.5 - 1)
 
 
+@pytest.mark.parametrize("term", ["ZZ", None, ["ZZ"], 3])
+def test_expectation_rejects_non_object_terms(bell, term):
+    with pytest.raises(ToolError, match="Each term"):
+        expectation(bell, [term])
+
+
+@pytest.mark.parametrize(
+    "coeff",
+    ["abc", "1j", "2", 1j, None, True, float("nan"), float("inf"), 10**400],
+    ids=["text", "imaginary-text", "numeric-text", "complex", "null", "bool", "nan", "inf", "overflow"],
+)
+def test_expectation_rejects_invalid_coefficients(bell, coeff):
+    with pytest.raises(ToolError, match="finite real number"):
+        expectation(bell, [{"pauli": "ZZ", "coeff": coeff}])
+
+
+@pytest.mark.parametrize("coeff", [0, 2, -0.5])
+def test_expectation_accepts_real_coefficients(bell, coeff):
+    result = expectation(bell, [{"pauli": "ZZ", "coeff": coeff}])
+    assert result["expectation"] == pytest.approx(coeff)
+
+
 def test_inspect_circuit(bell):
     r = inspect_circuit(bell)
     assert r["num_qubits"] == 2 and r["gate_count"] == 2
