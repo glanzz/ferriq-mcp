@@ -85,3 +85,19 @@ def test_qasm_error_is_reported():
 def test_too_many_qubits():
     with pytest.raises(ToolError, match="up to 20"):
         check_state(qasm(21, "x q[0];"), {"0" * 21: 1})
+
+
+def test_source_over_size_limit_is_rejected():
+    from ferriq_mcp.limits import MAX_SOURCE_CHARS
+
+    src = qasm(1, "h q[0];") + "//" + "x" * MAX_SOURCE_CHARS
+    with pytest.raises(ToolError):
+        check_equivalence(src, src)
+
+
+def test_source_at_size_limit_is_accepted():
+    from ferriq_mcp.limits import MAX_SOURCE_CHARS
+
+    base = qasm(1, "x q[0];")
+    pad = MAX_SOURCE_CHARS - len(base) - 2
+    assert check_state(base + "//" + "a" * pad, {"1": 1})["matches"]

@@ -53,3 +53,23 @@ def test_inspect_circuit(bell):
     assert r["num_qubits"] == 2 and r["gate_count"] == 2
     assert r["measurements"] == [{"qubit": 0, "clbit": 0}, {"qubit": 1, "clbit": 1}]
     assert "H" in r["drawing"]
+
+
+def test_sample_shots_upper_limit(bell):
+    from ferriq_mcp.limits import MAX_SHOTS
+
+    result = sample(bell, MAX_SHOTS)
+    assert sum(result["counts"].values()) == MAX_SHOTS
+    with pytest.raises(ToolError):
+        sample(bell, MAX_SHOTS + 1)
+
+
+def test_run_circuit_amplitudes_qubit_limit():
+    from ferriq_mcp.limits import MAX_QUBITS_AMPLITUDES
+
+    at_limit = qasm(MAX_QUBITS_AMPLITUDES, "h q[0];")
+    result = run_circuit(at_limit, include_amplitudes=True)
+    assert result["amplitudes"]
+    over_limit = qasm(MAX_QUBITS_AMPLITUDES + 1, "h q[0];")
+    with pytest.raises(ToolError):
+        run_circuit(over_limit, include_amplitudes=True)
