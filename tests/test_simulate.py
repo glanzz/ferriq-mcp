@@ -73,6 +73,7 @@ def test_expectation_accepts_real_coefficients(bell, coeff):
 def test_inspect_circuit(bell):
     r = inspect_circuit(bell)
     assert r["num_qubits"] == 2 and r["gate_count"] == 2
+    assert r["gate_counts"] == {"h": 1, "cx": 1}
     assert r["measurements"] == [{"qubit": 0, "clbit": 0}, {"qubit": 1, "clbit": 1}]
     assert "H" in r["drawing"]
 
@@ -95,3 +96,19 @@ def test_run_circuit_amplitudes_qubit_limit():
     over_limit = qasm(MAX_QUBITS_AMPLITUDES + 1, "h q[0];")
     with pytest.raises(ToolError):
         run_circuit(over_limit, include_amplitudes=True)
+
+
+def test_inspect_circuit_gate_counts_register_and_custom_gate():
+    src = qasm(3, "h q;\ncx q[0], q[1];\nrz(0.5) q[2];")
+    assert inspect_circuit(src)["gate_counts"] == {"h": 3, "cx": 1, "rz": 1}
+
+    custom = qasm(
+        1,
+        "gate mygate a { h a; z a; }\nmygate q[0];",
+    )
+    assert inspect_circuit(custom)["gate_counts"] == {"mygate": 1}
+
+
+def test_inspect_circuit_gate_counts_nested_parens_and_no_space():
+    src = qasm(2, "rz(-(pi/4)) q[0];\nu3(pi*(1/2),0,pi) q[1];\nrz(0.5)q[0];")
+    assert inspect_circuit(src)["gate_counts"] == {"rz": 2, "u3": 1}
