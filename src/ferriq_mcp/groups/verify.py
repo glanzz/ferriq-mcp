@@ -11,6 +11,7 @@ import numpy as np
 from .. import limits
 from ..qasm import ToolError, basis_preparation, load, with_preparation
 from ..states import label, parse_amplitude, phase_text, top_probabilities
+from . import register_read_only_tool
 
 RANDOM_INPUTS = 12
 
@@ -153,5 +154,5 @@ def check_state(
 
 
 def register(server) -> None:
-    server.tool()(check_equivalence)
-    server.tool()(check_state)
+    register_read_only_tool(server, check_equivalence, "Check circuit equivalence", idempotent=True)
+    register_read_only_tool(server, check_state, "Check prepared state", idempotent=True)

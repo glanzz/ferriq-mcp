@@ -46,6 +46,23 @@ async def test_all_tools_have_descriptions():
     assert all(t.description and len(t.description) > 40 for t in tools)
 
 
+async def test_tool_annotations_and_titles():
+    groups = parse_groups("verify,simulate,hardware,tutor")
+    async with Client(build_server(groups)) as client:
+        tools = (await client.list_tools()).tools
+    assert len(tools) == 10
+    non_idempotent = {"sample", "run_noisy"}
+    for tool in tools:
+        assert tool.title, f"{tool.name} is missing a title"
+        assert tool.annotations is not None, f"{tool.name} is missing annotations"
+        assert tool.annotations.read_only_hint is True, f"{tool.name} should be read-only"
+        assert tool.annotations.destructive_hint is False, f"{tool.name} should be non-destructive"
+        assert tool.annotations.open_world_hint is False, f"{tool.name} should be closed-world"
+        assert tool.annotations.idempotent_hint is (tool.name not in non_idempotent), (
+            f"{tool.name} has unexpected idempotent_hint={tool.annotations.idempotent_hint}"
+        )
+
+
 async def test_call_and_error(bell):
     async with Client(build_server(parse_groups(None))) as client:
         ok = await client.call_tool("check_state", {"circuit": bell, "target": {"00": 1, "11": 1}})

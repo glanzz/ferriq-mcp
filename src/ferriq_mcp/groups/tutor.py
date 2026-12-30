@@ -8,6 +8,7 @@ import numpy as np
 from .. import limits
 from ..qasm import ToolError, gate_prefixes, load
 from ..states import amplitudes, top_probabilities
+from . import register_read_only_tool
 
 MAX_TUTOR_QUBITS = 8
 
@@ -148,5 +149,5 @@ def step_through(circuit: str, max_steps: int = 30) -> dict:
 
 
 def register(server) -> None:
-    server.tool()(step_through)
-    server.tool()(explain_gate)
+    register_read_only_tool(server, step_through, "Step through circuit", idempotent=True)
+    register_read_only_tool(server, explain_gate, "Explain gate", idempotent=True)
