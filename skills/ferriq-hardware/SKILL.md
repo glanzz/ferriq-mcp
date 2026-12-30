@@ -17,6 +17,10 @@ simulation shows whether a result will still be visible.
 3. Compare `ideal_counts` with `noisy_counts`. `total_variation_distance`
    sums it up: under 0.05 is a small change, over 0.3 means the answer is
    hard to read.
+4. Quote the `noise` summary figures (readout error, single-qubit
+   depolarizing, amplitude damping, phase damping, idle noise, and crosstalk)
+   when reporting a noisy result, and note that `generic` is sized to the
+   circuit (`list_devices` summarizes it for 5 qubits).
 
 ## Limits
 

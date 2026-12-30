@@ -8,8 +8,24 @@ from ferriq_mcp.qasm import ToolError
 
 
 def test_list_devices():
-    names = {d["name"] for d in list_devices()["devices"]}
+    info = list_devices()
+    names = {d["name"] for d in info["devices"]}
     assert {"ibm_falcon_5q", "ibm_washington"} <= names
+
+    metrics = (
+        "readout_error",
+        "depolarizing_single_gate",
+        "amplitude_damping_single_gate",
+        "phase_damping_single_gate",
+    )
+    for noise in [*(d["noise"] for d in info["devices"]), info["generic_noise"]]:
+        assert isinstance(noise["idle_noise_enabled"], bool)
+        assert isinstance(noise["crosstalk_enabled"], bool)
+        for metric in metrics:
+            s = noise[metric]
+            assert 0.0 <= s["min"] <= s["mean"] <= s["max"] <= 1.0
+    assert info["generic_noise"]["num_qubits"] == 5
+    assert "5-qubit" in info["generic_noise"]["note"]
 
 
 def test_run_noisy_adds_errors(bell):
@@ -17,6 +33,15 @@ def test_run_noisy_adds_errors(bell):
     assert set(r["ideal_counts"]) == {"00", "11"}
     assert r["total_variation_distance"] > 0
     assert run_noisy(bell, "ibm_falcon_5q", 4000, seed=3) == r
+    falcon = next(d for d in list_devices()["devices"] if d["name"] == "ibm_falcon_5q")
+    assert r["noise"] == falcon["noise"]
+
+
+def test_run_noisy_generic_includes_noise_summary(bell):
+    r = run_noisy(bell, "generic", 200, seed=3)
+    assert "readout_error" in r["noise"]
+    assert isinstance(r["noise"]["idle_noise_enabled"], bool)
+    assert isinstance(r["noise"]["crosstalk_enabled"], bool)
 
 
 def test_run_noisy_device_too_small():
