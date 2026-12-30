@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problem in the simulator itself
+    url: https://github.com/glanzz/ferriq/issues
+    about: Report wrong results that also happen with ferriq alone, without this server.

@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a new tool or a change to an existing one
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The task an assistant can't do well today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: For a tool, give an example call and the answer you would like back.
+    validations:
+      required: true
+  - type: dropdown
+    id: group
+    attributes:
+      label: Tool group
+      options:
+        - verify
+        - simulate
+        - hardware
+        - tutor
+        - unit-tests
+        - Not sure

@@ -199,6 +199,9 @@ pip install -e ".[test]"
 pytest
 ```
 
+[CONTRIBUTING.md](CONTRIBUTING.md) has the CI checks, how to add a tool and how to
+claim an issue.
+
 ## License
 
 MIT or Apache-2.0, at your option.
