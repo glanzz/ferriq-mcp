@@ -6,6 +6,7 @@ import ferriq
 
 from ..qasm import ToolError, load
 from ..states import total_variation
+from . import register_read_only_tool
 from .simulate import _check_shots, counts_by_clbits
 
 DEVICES = {
@@ -84,5 +85,5 @@ def run_noisy(circuit: str, device: str = "generic", shots: int = 2000, seed: in
 
 
 def register(server) -> None:
-    server.tool()(list_devices)
-    server.tool()(run_noisy)
+    register_read_only_tool(server, list_devices, "List noise devices", idempotent=True)
+    register_read_only_tool(server, run_noisy, "Run noisy simulation", idempotent=False)

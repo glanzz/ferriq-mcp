@@ -43,7 +43,7 @@ class _ToolRecorder:
     def __init__(self) -> None:
         self.tools: list = []
 
-    def tool(self):
+    def tool(self, *args, **kwargs):
         def record(fn):
             self.tools.append(fn)
             return fn

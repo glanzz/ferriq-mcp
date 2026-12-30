@@ -11,6 +11,7 @@ import numpy as np
 from .. import limits
 from ..qasm import ToolError, load, split_statements
 from ..states import amplitudes, top_probabilities
+from . import register_read_only_tool
 
 
 def _check_shots(shots: int) -> None:
@@ -208,7 +209,7 @@ def inspect_circuit(circuit: str) -> dict:
 
 
 def register(server) -> None:
-    server.tool()(run_circuit)
-    server.tool()(sample)
-    server.tool()(expectation)
-    server.tool()(inspect_circuit)
+    register_read_only_tool(server, run_circuit, "Run circuit", idempotent=True)
+    register_read_only_tool(server, sample, "Sample circuit", idempotent=False)
+    register_read_only_tool(server, expectation, "Compute expectation value", idempotent=True)
+    register_read_only_tool(server, inspect_circuit, "Inspect circuit", idempotent=True)
