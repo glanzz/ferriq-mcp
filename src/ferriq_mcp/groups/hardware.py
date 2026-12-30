@@ -16,20 +16,63 @@ DEVICES = {
 }
 
 
+def _sig4(value: float) -> float:
+    return 0.0 if value == 0 else float(f"{value:.4g}")
+
+
+def _stats(values: list[float]) -> dict[str, float]:
+    return {
+        "mean": _sig4(sum(values) / len(values)),
+        "min": _sig4(min(values)),
+        "max": _sig4(max(values)),
+    }
+
+
+def _summarize_noise(noise: ferriq.HardwareNoiseModel) -> dict:
+    """Summarize per-qubit error rates for a HardwareNoiseModel."""
+    qubits = range(noise.num_qubits())
+    readout = [float(noise.readout_error(q).average_error) for q in qubits]
+    depolarizing = [float(noise.depolarizing_single_gate(q).error_probability) for q in qubits]
+    amplitude_damping = [float(noise.amplitude_damping_single_gate(q).gamma) for q in qubits]
+    phase_damping = [float(noise.phase_damping_single_gate(q).lambda_value) for q in qubits]
+    return {
+        "readout_error": _stats(readout),
+        "depolarizing_single_gate": _stats(depolarizing),
+        "amplitude_damping_single_gate": _stats(amplitude_damping),
+        "phase_damping_single_gate": _stats(phase_damping),
+        "idle_noise_enabled": bool(noise.is_idle_noise_enabled()),
+        "crosstalk_enabled": bool(noise.is_crosstalk_enabled()),
+    }
+
+
 def list_devices() -> dict:
     """Device noise presets that `run_noisy` accepts.
 
     The presets approximate each device's published error rates. They are
     for previews, not predictions of a specific calibration.
     """
+    devices = []
+    for key, (desc, make) in DEVICES.items():
+        model = make()
+        devices.append(
+            {
+                "name": key,
+                "description": desc,
+                "num_qubits": model.num_qubits(),
+                "noise": _summarize_noise(model),
+            }
+        )
+    generic_model = ferriq.HardwareNoiseModel(5)
     return {
-        "devices": [
-            {"name": key, "description": desc, "num_qubits": make().num_qubits()}
-            for key, (desc, make) in DEVICES.items()
-        ],
+        "devices": devices,
         "default": "generic",
         "generic": "Default error rates (readout 1 to 2 percent, small gate and idle errors), "
         "sized to the circuit.",
+        "generic_noise": {
+            "num_qubits": 5,
+            "note": "Summarized for a 5-qubit model; run_noisy sizes generic to the circuit.",
+            **_summarize_noise(generic_model),
+        },
     }
 
 
@@ -77,6 +120,7 @@ def run_noisy(circuit: str, device: str = "generic", shots: int = 2000, seed: in
     return {
         "device": device,
         "shots": shots,
+        "noise": _summarize_noise(noise),
         "ideal_counts": dict(sorted(ideal.items(), key=lambda kv: -kv[1])[:32]),
         "noisy_counts": dict(sorted(noisy.items(), key=lambda kv: -kv[1])[:32]),
         "total_variation_distance": round(tvd, 4),
